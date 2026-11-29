@@ -38,6 +38,10 @@ G_DEFINE_TYPE(VideoOutput, video_output, G_TYPE_OBJECT)
 static void video_output_dispose(GObject* object) {
   VideoOutput* self = VIDEO_OUTPUT(object);
   self->destroyed = TRUE;
+  // Make sure that no more callbacks are invoked from mpv.
+  if (self->render_context) {
+    mpv_render_context_set_update_callback(self->render_context, NULL, NULL);
+  }
   // H/W
   if (self->texture_gl) {
     fl_texture_registrar_unregister_texture(self->texture_registrar,
@@ -191,7 +195,14 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
               // for slowing the UI thread as little as possible. It's a pity
               // that software rendering is feeling faster than hardware
               // rendering due to fucked-up GTK.
-              gdk_threads_add_idle(
+              if (((VideoOutput*)data)->destroyed) {
+                return;
+              }
+              // The idle source can run after the |VideoOutput| is disposed,
+              // so it holds a reference; otherwise it locks the mutex of a
+              // freed object and hangs the GTK main thread.
+              gdk_threads_add_idle_full(
+                  G_PRIORITY_DEFAULT_IDLE,
                   [](gpointer data) -> gboolean {
                     VideoOutput* self = (VideoOutput*)data;
                     if (self->destroyed) {
@@ -218,7 +229,7 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
                     g_mutex_unlock(&self->mutex);
                     return FALSE;
                   },
-                  data);
+                  g_object_ref(data), g_object_unref);
             },
             self);
         g_print("media_kit: VideoOutput: Using S/W rendering.\n");
