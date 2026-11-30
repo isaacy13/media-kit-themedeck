@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -78,10 +77,10 @@ class PaintFirstFrameScreen extends StatelessWidget {
   final List<Player> players;
   final List<VideoController> controllers;
   const PaintFirstFrameScreen({
-    Key? key,
+    super.key,
     required this.players,
     required this.controllers,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +102,6 @@ class PaintFirstFrameScreen extends StatelessWidget {
             return video;
           }
           return Card(
-            elevation: 8.0,
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: video,

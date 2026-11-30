@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video_controls/media_kit_video_controls.dart';
-import 'package:media_kit_video/media_kit_video_controls/src/controls/methods/video_state.dart';
 
 import 'package:media_kit_video/src/subtitle/subtitle_view.dart';
 import 'package:media_kit_video/media_kit_video_controls/media_kit_video_controls.dart'
@@ -114,9 +113,12 @@ class Video extends StatefulWidget {
   /// The callback invoked when the [Video] exits fullscreen.
   final Future<void> Function() onExitFullscreen;
 
+  /// FocusNode for keyboard input.
+  final FocusNode? focusNode;
+
   /// {@macro video}
   const Video({
-    Key? key,
+    super.key,
     required this.controller,
     this.width,
     this.height,
@@ -132,7 +134,8 @@ class Video extends StatefulWidget {
     this.subtitleViewConfiguration = const SubtitleViewConfiguration(),
     this.onEnterFullscreen = defaultEnterNativeFullscreen,
     this.onExitFullscreen = defaultExitNativeFullscreen,
-  }) : super(key: key);
+    this.focusNode,
+  });
 
   @override
   State<Video> createState() => VideoState();
@@ -140,7 +143,7 @@ class Video extends StatefulWidget {
 
 class VideoState extends State<Video> with WidgetsBindingObserver {
   late final _contextNotifier = DisposeSafeNotifier<BuildContext?>(null);
-  late ValueNotifier<VideoViewParameters> _videoViewParametersNotifier;
+  late ValueNotifier<VideoViewParameters> videoViewParametersNotifier;
   late bool _disposeNotifiers;
   final _subtitleViewKey = GlobalKey<SubtitleViewState>();
   final _wakelock = Wakelock();
@@ -151,18 +154,6 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
 
   bool _pauseDueToPauseUponEnteringBackgroundMode = false;
   // Public API:
-  double? getVideoWidth() {
-    return _videoViewParametersNotifier.value.width;
-  }
-
-  double? getVideoHeight() {
-    return _videoViewParametersNotifier.value.height;
-  }
-
-  BoxFit getVideoFit() {
-    return _videoViewParametersNotifier.value.fit;
-  }
-
   bool isFullscreen() {
     return media_kit_video_controls.isFullscreen(_contextNotifier.value!);
   }
@@ -190,18 +181,19 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
   }
 
   void update({
-    required double? width,
-    required double? height,
-    required BoxFit fit,
-    required Color fill,
-    required Alignment alignment,
-    required double? aspectRatio,
-    required FilterQuality filterQuality,
-    required VideoControlsBuilder? controls,
-    required SubtitleViewConfiguration subtitleViewConfiguration,
+    double? width,
+    double? height,
+    BoxFit? fit,
+    Color? fill,
+    Alignment? alignment,
+    double? aspectRatio,
+    FilterQuality? filterQuality,
+    VideoControlsBuilder? controls,
+    SubtitleViewConfiguration? subtitleViewConfiguration,
+    FocusNode? focusNode,
   }) {
-    _videoViewParametersNotifier.value =
-        _videoViewParametersNotifier.value.copyWith(
+    videoViewParametersNotifier.value =
+        videoViewParametersNotifier.value.copyWith(
       width: width,
       height: height,
       fit: fit,
@@ -211,16 +203,13 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
       filterQuality: filterQuality,
       controls: controls,
       subtitleViewConfiguration: subtitleViewConfiguration,
-      pauseUponEnteringBackgroundMode: null,
-      resumeUponEnteringForegroundMode: null,
-      onEnterFullscreen: null,
-      onExitFullscreen: null,
+      focusNode: focusNode,
     );
   }
 
   @override
   void didChangeDependencies() {
-    _videoViewParametersNotifier =
+    videoViewParametersNotifier =
         media_kit_video_controls.VideoStateInheritedWidget.maybeOf(
               context,
             )?.videoViewParametersNotifier ??
@@ -235,6 +224,7 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
                 filterQuality: widget.filterQuality,
                 controls: widget.controls,
                 subtitleViewConfiguration: widget.subtitleViewConfiguration,
+                focusNode: widget.focusNode,
               ),
             );
     _disposeNotifiers =
@@ -249,7 +239,7 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
   void didUpdateWidget(Video oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    final currentParams = _videoViewParametersNotifier.value;
+    final currentParams = videoViewParametersNotifier.value;
 
     final newParams = currentParams.copyWith(
       width:
@@ -275,15 +265,14 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
               oldWidget.subtitleViewConfiguration
           ? widget.subtitleViewConfiguration
           : currentParams.subtitleViewConfiguration,
-      pauseUponEnteringBackgroundMode: null,
-      resumeUponEnteringForegroundMode: null,
-      onEnterFullscreen: null,
-      onExitFullscreen: null,
+      focusNode: widget.focusNode != oldWidget.focusNode
+          ? widget.focusNode
+          : currentParams.focusNode,
     );
 
     if (newParams != currentParams) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _videoViewParametersNotifier.value = newParams;
+        videoViewParametersNotifier.value = newParams;
       });
     }
   }
@@ -307,6 +296,7 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
         }
       }
     }
+    super.didChangeAppLifecycleState(state);
   }
 
   @override
@@ -369,7 +359,7 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
       subscription.cancel();
     }
     if (_disposeNotifiers) {
-      _videoViewParametersNotifier.dispose();
+      videoViewParametersNotifier.dispose();
       _contextNotifier.dispose();
       VideoStateInheritedWidgetContextNotifierState.fallback.remove(this);
     }
@@ -384,9 +374,9 @@ class VideoState extends State<Video> with WidgetsBindingObserver {
     return media_kit_video_controls.VideoStateInheritedWidget(
       state: this as dynamic,
       contextNotifier: _contextNotifier,
-      videoViewParametersNotifier: _videoViewParametersNotifier,
+      videoViewParametersNotifier: videoViewParametersNotifier,
       child: ValueListenableBuilder<VideoViewParameters>(
-        valueListenable: _videoViewParametersNotifier,
+        valueListenable: videoViewParametersNotifier,
         builder: (context, videoViewParameters, _) {
           return Container(
             clipBehavior: Clip.none,

@@ -51,8 +51,14 @@ class PlayerState {
   /// This indicates how much of the stream has been decoded & cached by the demuxer.
   final Duration buffer;
 
+  /// Current buffering percentage
+  final double bufferingPercentage;
+
   /// Current playlist mode.
   final PlaylistMode playlistMode;
+
+  /// Whether playlist is shuffled or not.
+  final bool shuffle;
 
   /// Audio parameters of the currently playing [Media].
   /// e.g. sample rate, channels, etc.
@@ -98,7 +104,9 @@ class PlayerState {
     this.pitch = 1.0,
     this.buffering = false,
     this.buffer = Duration.zero,
+    this.bufferingPercentage = 0.0,
     this.playlistMode = PlaylistMode.none,
+    this.shuffle = false,
     this.audioParams = const AudioParams(),
     this.videoParams = const VideoParams(),
     this.audioBitrate,
@@ -122,7 +130,9 @@ class PlayerState {
     double? pitch,
     bool? buffering,
     Duration? buffer,
+    double? bufferingPercentage,
     PlaylistMode? playlistMode,
+    bool? shuffle,
     AudioParams? audioParams,
     VideoParams? videoParams,
     double? audioBitrate,
@@ -144,8 +154,10 @@ class PlayerState {
       rate: rate ?? this.rate,
       pitch: pitch ?? this.pitch,
       buffering: buffering ?? this.buffering,
+      bufferingPercentage: bufferingPercentage ?? this.bufferingPercentage,
       buffer: buffer ?? this.buffer,
       playlistMode: playlistMode ?? this.playlistMode,
+      shuffle: shuffle ?? this.shuffle,
       audioParams: audioParams ?? this.audioParams,
       videoParams: videoParams ?? this.videoParams,
       audioBitrate: audioBitrate ?? this.audioBitrate,
@@ -170,8 +182,10 @@ class PlayerState {
       'rate: $rate, '
       'pitch: $pitch, '
       'buffering: $buffering, '
+      'bufferingPercentage: $bufferingPercentage, '
       'buffer: $buffer, '
       'playlistMode: $playlistMode, '
+      'shuffle: $shuffle, '
       'audioParams: $audioParams, '
       'videoParams: $videoParams, '
       'audioBitrate: $audioBitrate, '

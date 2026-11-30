@@ -1,15 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-
+import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../common/globals.dart';
-import '../common/widgets.dart';
 import '../common/sources/sources.dart';
+import '../common/widgets.dart';
 
 class SinglePlayerMultipleVideoScreen extends StatefulWidget {
-  const SinglePlayerMultipleVideoScreen({Key? key}) : super(key: key);
+  const SinglePlayerMultipleVideoScreen({super.key});
 
   @override
   State<SinglePlayerMultipleVideoScreen> createState() =>
@@ -42,9 +41,7 @@ class _SinglePlayerMultipleVideoScreenState
           ListTile(
             title: Text(
               'Video $i',
-              style: const TextStyle(
-                fontSize: 14.0,
-              ),
+              style: const TextStyle(fontSize: 14.0),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -59,9 +56,7 @@ class _SinglePlayerMultipleVideoScreenState
     final horizontal =
         MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('package:media_kit'),
-      ),
+      appBar: AppBar(title: const Text('package:media_kit')),
       floatingActionButton: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.end,
@@ -71,11 +66,9 @@ class _SinglePlayerMultipleVideoScreenState
             heroTag: 'file',
             tooltip: 'Open [File]',
             onPressed: () async {
-              final result = await FilePicker.platform.pickFiles(
-                type: FileType.any,
-              );
-              if (result?.files.isNotEmpty ?? false) {
-                await player.open(Media(result!.files.first.path!));
+              final result = await FilePicker.pickFiles(type: FileType.any);
+              if (result.isNotEmpty) {
+                await player.open(Media(result.first.path!));
               }
             },
             child: const Icon(Icons.file_open),
@@ -101,7 +94,6 @@ class _SinglePlayerMultipleVideoScreenState
                       children: [
                         Expanded(
                           child: Card(
-                            elevation: 8.0,
                             color: Colors.black,
                             clipBehavior: Clip.antiAlias,
                             margin: const EdgeInsets.all(32.0),
@@ -141,12 +133,7 @@ class _SinglePlayerMultipleVideoScreenState
                     ),
                   ),
                   const VerticalDivider(width: 1.0, thickness: 1.0),
-                  Expanded(
-                    flex: 1,
-                    child: ListView(
-                      children: items,
-                    ),
-                  ),
+                  Expanded(flex: 1, child: ListView(children: items)),
                 ],
               )
             : ListView(
