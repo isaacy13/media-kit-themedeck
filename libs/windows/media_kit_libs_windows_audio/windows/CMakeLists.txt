@@ -5,7 +5,12 @@
 # Use of this source code is governed by MIT license that can be found in the LICENSE file.
 
 cmake_minimum_required(VERSION 3.14)
-cmake_policy(SET CMP0175 NEW)
+# CMP0175 (CMake 3.31) rejects invalid add_custom_command arguments. Visual
+# Studio 2022 ships CMake 3.29, which errors if this policy is set before it
+# exists. Newer CMake still opts in.
+if(POLICY CMP0175)
+  cmake_policy(SET CMP0175 NEW)
+endif()
 
 # This option is read by the other packages which are part of package:media_kit.
 option(MEDIA_KIT_LIBS_AVAILABLE "package:media_kit libraries are available." ON)
