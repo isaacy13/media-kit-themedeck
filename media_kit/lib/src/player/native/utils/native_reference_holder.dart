@@ -6,12 +6,11 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'package:path/path.dart' as path;
-import 'package:safe_local_storage/safe_local_storage.dart';
 import 'package:synchronized/synchronized.dart';
 
 import 'package:media_kit/ffi/src/allocation.dart';
-import 'package:media_kit/src/player/native/utils/temp_file.dart';
+import 'package:media_kit/ffi/src/utf16.dart';
+import 'package:media_kit/ffi/src/utf8.dart';
 import 'package:media_kit/src/values.dart';
 
 /// Callback invoked to notify about the released references.
@@ -47,15 +46,19 @@ class NativeReferenceHolder {
   }
 
   void _ensureInitialized(NativeReferenceHolderCallback callback) async {
-    if (!await _file.exists_()) {
+    // "<process ID>:<address>": a process this one started inherits the
+    // variable, but not the buffer
+    final saved = (_ProcessVariable.read(kVariable) ?? '').split(':');
+    final address =
+        saved.length == 2 && saved[0] == '$pid' ? int.tryParse(saved[1]) : null;
+    if (address == null || address == 0) {
       // Allocate reference buffer.
       _referenceBuffer = calloc<IntPtr>(kReferenceBufferSize);
       final address = _referenceBuffer.address;
-      await _file.write_(address.toString());
+      _ProcessVariable.write(kVariable, '$pid:$address');
       print('$kTag Allocated $address');
     } else {
-      // Locate reference buffer.
-      final address = int.parse((await _file.readAsString_())!);
+      // Locate reference buffer, allocated before a hot-restart.
       _referenceBuffer = Pointer<IntPtr>.fromAddress(address);
       print('$kTag Located $address');
     }
@@ -118,17 +121,82 @@ class NativeReferenceHolder {
   /// [Completer] used to wait for the reference buffer to be allocated.
   final Completer<void> _completer = Completer<void>();
 
-  /// [File] used to store [int] address to the reference buffer.
-  /// This is necessary to have a persistent to the reference buffer across hot-restarts.
-  final File _file = File(
-    path.join(
-      TempFile.directory,
-      'com.alexmercerind.media_kit.NativeReferenceHolder.$pid',
-    ),
-  );
+  /// The variable of this process's environment holding the address of the
+  /// reference buffer, which must outlive a hot-restart, after the ID of the
+  /// process that allocated it.
+  static const String kVariable = 'MEDIA_KIT_NATIVE_REFERENCE_HOLDER';
 
   /// [Pointer] to the reference buffer.
   late final Pointer<IntPtr> _referenceBuffer;
 
   static const String kTag = 'media_kit: NativeReferenceHolder:';
+}
+
+/// A variable of this process's own environment, read and written in place
+/// (unlike [Platform.environment], a copy taken once per isolate).
+///
+/// It outlives a hot-restart, which starts a new isolate in the same process,
+/// but not the process. A file named after the process ID, which held the
+/// buffer's address before, outlived it: Windows reuses process IDs, and a
+/// later process given the same ID read an address from another process and
+/// crashed as it started.
+abstract class _ProcessVariable {
+  static String? read(String name) {
+    if (Platform.isWindows) {
+      final get = DynamicLibrary.open('kernel32.dll').lookupFunction<
+          Uint32 Function(Pointer<Utf16>, Pointer<Utf16>, Uint32),
+          int Function(
+              Pointer<Utf16>, Pointer<Utf16>, int)>('GetEnvironmentVariableW');
+      const capacity = 64;
+      final key = name.toNativeUtf16(allocator: calloc);
+      final value = calloc<Uint16>(capacity);
+      try {
+        final length = get(key, value.cast(), capacity);
+        if (length == 0 || length >= capacity) return null;
+        return value.cast<Utf16>().toDartString(length: length);
+      } finally {
+        calloc.free(key);
+        calloc.free(value);
+      }
+    }
+    final getenv = DynamicLibrary.process().lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)>('getenv');
+    final key = name.toNativeUtf8(allocator: calloc);
+    try {
+      final value = getenv(key);
+      return value == nullptr ? null : value.toDartString();
+    } finally {
+      calloc.free(key);
+    }
+  }
+
+  static void write(String name, String value) {
+    if (Platform.isWindows) {
+      final set = DynamicLibrary.open('kernel32.dll').lookupFunction<
+          Int32 Function(Pointer<Utf16>, Pointer<Utf16>),
+          int Function(
+              Pointer<Utf16>, Pointer<Utf16>)>('SetEnvironmentVariableW');
+      final key = name.toNativeUtf16(allocator: calloc);
+      final text = value.toNativeUtf16(allocator: calloc);
+      try {
+        set(key, text);
+      } finally {
+        calloc.free(key);
+        calloc.free(text);
+      }
+      return;
+    }
+    final setenv = DynamicLibrary.process().lookupFunction<
+        Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32),
+        int Function(Pointer<Utf8>, Pointer<Utf8>, int)>('setenv');
+    final key = name.toNativeUtf8(allocator: calloc);
+    final text = value.toNativeUtf8(allocator: calloc);
+    try {
+      setenv(key, text, 1);
+    } finally {
+      calloc.free(key);
+      calloc.free(text);
+    }
+  }
 }
