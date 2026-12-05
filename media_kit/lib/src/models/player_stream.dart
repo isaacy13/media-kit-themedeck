@@ -52,8 +52,14 @@ class PlayerStream {
   /// This indicates how much of the stream has been decoded & cached by the demuxer.
   final Stream<Duration> buffer;
 
+  /// Current buffering percentage
+  final Stream<double> bufferingPercentage;
+
   /// Current playlist mode.
   final Stream<PlaylistMode> playlistMode;
+
+  /// Whether playlist is shuffled or not.
+  final Stream<bool> shuffle;
 
   /// Audio parameters of the currently playing [Media].
   /// e.g. sample rate, channels, etc.
@@ -104,8 +110,10 @@ class PlayerStream {
     this.rate,
     this.pitch,
     this.buffering,
+    this.bufferingPercentage,
     this.buffer,
     this.playlistMode,
+    this.shuffle,
     this.audioParams,
     this.videoParams,
     this.audioBitrate,

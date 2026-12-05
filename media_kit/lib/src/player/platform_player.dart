@@ -70,10 +70,16 @@ abstract class PlatformPlayer {
     bufferingController.stream.distinct(
       (previous, current) => previous == current,
     ),
+    bufferingPercentageController.stream.distinct(
+      (previous, current) => previous == current,
+    ),
     bufferController.stream.distinct(
       (previous, current) => previous == current,
     ),
     playlistModeController.stream.distinct(
+      (previous, current) => previous == current,
+    ),
+    shuffleController.stream.distinct(
       (previous, current) => previous == current,
     ),
     /* AUDIO-PARAMS STREAM SHOULD NOT BE DISTINCT */
@@ -124,8 +130,10 @@ abstract class PlatformPlayer {
         rateController.close(),
         pitchController.close(),
         bufferingController.close(),
+        bufferingPercentageController.close(),
         bufferController.close(),
         playlistModeController.close(),
+        shuffleController.close(),
         audioParamsController.close(),
         videoParamsController.close(),
         audioBitrateController.close(),
@@ -279,7 +287,9 @@ abstract class PlatformPlayer {
     );
   }
 
-  Future<Uint8List?> screenshot({String? format = 'image/jpeg'}) async {
+  Future<Uint8List?> screenshot(
+      {String? format = 'image/jpeg',
+      bool includeLibassSubtitles = false}) async {
     throw UnimplementedError(
       '[PlatformPlayer.screenshot] is not implemented',
     );
@@ -326,7 +336,9 @@ abstract class PlatformPlayer {
   @protected
   final StreamController<bool> bufferingController =
       StreamController<bool>.broadcast();
-
+  @protected
+  final StreamController<double> bufferingPercentageController =
+      StreamController<double>.broadcast();
   @protected
   final StreamController<Duration> bufferController =
       StreamController<Duration>.broadcast();
@@ -334,6 +346,10 @@ abstract class PlatformPlayer {
   @protected
   final StreamController<PlaylistMode> playlistModeController =
       StreamController<PlaylistMode>.broadcast();
+
+  @protected
+  final StreamController<bool> shuffleController =
+      StreamController<bool>.broadcast();
 
   @protected
   final StreamController<PlayerLog> logController =
@@ -458,6 +474,11 @@ class PlayerConfiguration {
   /// Default: `false`.
   final bool muted;
 
+  /// Whether to use the async API for native backend.
+  ///
+  /// Default: `true`.
+  final bool async;
+
   /// Whether to use [libass](https://github.com/libass/libass) based subtitle rendering for native backend.
   ///
   /// By default, subtitles rendering is Flutter `Widget` based.
@@ -469,6 +490,13 @@ class PlayerConfiguration {
   ///
   /// e.g. `assets/fonts/subtitle.ttf`
   final String? libassAndroidFont;
+
+  /// Font name of the `.ttf` font file to be used for [libass](https://github.com/libass/libass) based subtitle rendering on Android.
+  ///
+  /// e.g. `Droid Sans Fallback`
+  ///
+  /// NOTE: The font name is required, not the file name.
+  final String? libassAndroidFontName;
 
   /// Sets the log level on native backend.
   /// Default: `none`.
@@ -486,6 +514,23 @@ class PlayerConfiguration {
   /// Learn more: https://ffmpeg.org/ffmpeg-protocols.html#Protocol-Options
   final List<String> protocolWhitelist;
 
+  /// Whether [Player] should let mpv configure and activate the global
+  /// `AVAudioSession` on iOS.
+  ///
+  /// When `false`, the AudioUnit audio output skips `setCategory`,
+  /// `setActive:YES` on init, and `setActive:NO` on dispose — leaving the
+  /// session under the embedder's control.
+  ///
+  /// `AVAudioSession` is process-wide on iOS, so when more than one
+  /// component manages audio (e.g. another player or a custom coordinator),
+  /// only one of them should own the session — otherwise their category and
+  /// activation calls will conflict and cause playback issues.
+  ///
+  /// No effect on platforms other than iOS.
+  ///
+  /// Default: `true`.
+  final bool iosManageAudioSession;
+
   /// {@macro player_configuration}
   const PlayerConfiguration({
     this.vo = 'null',
@@ -494,8 +539,10 @@ class PlayerConfiguration {
     this.title = 'package:media_kit',
     this.ready,
     this.muted = false,
+    this.async = true,
     this.libass = false,
     this.libassAndroidFont,
+    this.libassAndroidFontName,
     this.logLevel = MPVLogLevel.error,
     this.bufferSize = 32 * 1024 * 1024,
     this.protocolWhitelist = const [
@@ -509,6 +556,7 @@ class PlayerConfiguration {
       'https',
       'crypto',
     ],
+    this.iosManageAudioSession = true,
   });
 }
 

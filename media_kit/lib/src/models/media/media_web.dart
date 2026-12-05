@@ -5,8 +5,9 @@
 /// Use of this source code is governed by MIT license that can be found in the LICENSE file.
 // ignore_for_file: library_private_types_in_public_api
 import 'dart:collection';
+import 'dart:js_interop';
 import 'dart:typed_data';
-import 'dart:html' as html;
+import 'package:web/web.dart' as html;
 
 import 'package:media_kit/src/models/playable.dart';
 
@@ -37,15 +38,17 @@ class Media extends Playable {
     final uri = context.uri;
     final memory = context.memory;
     // Decrement reference count.
-    ref[uri] = ((ref[uri] ?? 0) - 1).clamp(0, 1 << 32);
+    final references = ((ref[uri] ?? 0) - 1).clamp(0, 1 << 32);
+    ref[uri] = references;
     // Remove [Media] instance from [cache] if reference count is 0.
-    if (ref[uri] == 0) {
+    if (references == 0) {
       cache.remove(uri);
+      ref.remove(uri);
     }
     // Media.memory : Revoke the object URL.
     try {
       if (memory) {
-        html.Url.revokeObjectUrl(uri);
+        html.URL.revokeObjectURL(uri);
       }
     } catch (exeception, stacktrace) {
       print(exeception);
@@ -76,25 +79,35 @@ class Media extends Playable {
   /// Default: `null`.
   final Duration? end;
 
-  /// Whether instance is instantiated from [Media.memory].
-  bool _memory = false;
-
   /// {@macro media}
-  Media(
+  factory Media(
+    String resource, {
+    Map<String, dynamic>? extras,
+    Map<String, String>? httpHeaders,
+    Duration? start,
+    Duration? end,
+  }) {
+    return Media._(
+      resource,
+      extras: extras,
+      httpHeaders: httpHeaders,
+      start: start,
+      end: end,
+      memory: false,
+    );
+  }
+
+  Media._(
     String resource, {
     Map<String, dynamic>? extras,
     Map<String, String>? httpHeaders,
     this.start,
     this.end,
+    required bool memory,
   })  : uri = normalizeURI(resource),
         extras = extras ?? cache[normalizeURI(resource)]?.extras,
         httpHeaders =
             httpHeaders ?? cache[normalizeURI(resource)]?.httpHeaders {
-    // Ensure httpHeaders are not null or empty to prevent using unsupported HTTP headers on the web
-    if (httpHeaders != null && httpHeaders.isNotEmpty) {
-      throw UnsupportedError('HTTP headers are not supported on web');
-    }
-
     // Increment reference count.
     ref[uri] = ((ref[uri] ?? 0) + 1).clamp(0, 1 << 32);
     // Store [this] instance in [cache].
@@ -107,7 +120,7 @@ class Media extends Playable {
       this,
       _MediaFinalizerContext(
         uri,
-        _memory,
+        memory,
       ),
     );
   }
@@ -119,10 +132,14 @@ class Media extends Playable {
     Uint8List data, {
     String? type,
   }) {
-    final src = html.Url.createObjectUrlFromBlob(html.Blob([data], type));
-    final instance = Media(src);
-    instance._memory = true;
-    return Future.value(instance);
+    final blob = html.Blob(<JSUint8Array>[data.toJS].toJS);
+    final object = html.URL.createObjectURL(blob);
+    return Future.value(
+      Media._(
+        object,
+        memory: true,
+      ),
+    );
   }
 
   /// Normalizes the passed URI.

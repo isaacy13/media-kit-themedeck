@@ -20,20 +20,20 @@ abstract class MediaKit {
   static bool _initialized = false;
 
   /// {@macro media_kit}
-  static void ensureInitialized({String? libmpv, required int windowId}) {
+  static void ensureInitialized({String? libmpv}) {
     if (_initialized) return;
 
     try {
       if (UniversalPlatform.isWindows) {
-        nativeEnsureInitialized(libmpv: libmpv, windowId: windowId);
+        nativeEnsureInitialized(libmpv: libmpv);
       } else if (UniversalPlatform.isLinux) {
-        nativeEnsureInitialized(libmpv: libmpv, windowId: windowId);
+        nativeEnsureInitialized(libmpv: libmpv);
       } else if (UniversalPlatform.isMacOS) {
-        nativeEnsureInitialized(libmpv: libmpv, windowId: windowId);
+        nativeEnsureInitialized(libmpv: libmpv);
       } else if (UniversalPlatform.isIOS) {
-        nativeEnsureInitialized(libmpv: libmpv, windowId: windowId);
+        nativeEnsureInitialized(libmpv: libmpv);
       } else if (UniversalPlatform.isAndroid) {
-        nativeEnsureInitialized(libmpv: libmpv, windowId: windowId);
+        nativeEnsureInitialized(libmpv: libmpv);
       } else if (UniversalPlatform.isWeb) {
         webEnsureInitialized(libmpv: libmpv);
       }

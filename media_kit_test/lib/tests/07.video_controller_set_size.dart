@@ -6,7 +6,7 @@ import '../common/globals.dart';
 import '../common/sources/sources.dart';
 
 class VideoControllerSetSizeScreen extends StatefulWidget {
-  const VideoControllerSetSizeScreen({Key? key}) : super(key: key);
+  const VideoControllerSetSizeScreen({super.key});
 
   @override
   State<VideoControllerSetSizeScreen> createState() =>
@@ -50,7 +50,6 @@ class _VideoControllerSetSizeScreenState
             controls: NoVideoControls,
           ),
           Card(
-            elevation: 8.0,
             margin: const EdgeInsets.all(16.0),
             child: SizedBox(
               width: 120.0,

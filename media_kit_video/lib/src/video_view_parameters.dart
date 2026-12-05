@@ -27,6 +27,7 @@ class VideoViewParameters {
   final FilterQuality filterQuality;
   final /* VideoControlsBuilder? */ dynamic controls;
   final SubtitleViewConfiguration subtitleViewConfiguration;
+  final FocusNode? focusNode;
 
   /// {@macro video_view_parameters}
   VideoViewParameters({
@@ -39,33 +40,37 @@ class VideoViewParameters {
     required this.filterQuality,
     required this.controls,
     required this.subtitleViewConfiguration,
+    this.focusNode,
   });
 
   VideoViewParameters copyWith({
-    required double? width,
-    required double? height,
-    required BoxFit fit,
-    required Color fill,
-    required Alignment alignment,
-    required double? aspectRatio,
-    required FilterQuality filterQuality,
-    /* VideoControlsBuilder? */ required dynamic controls,
-    required bool? pauseUponEnteringBackgroundMode,
-    required bool? resumeUponEnteringForegroundMode,
-    required SubtitleViewConfiguration subtitleViewConfiguration,
-    required Future<void> Function()? onEnterFullscreen,
-    required Future<void> Function()? onExitFullscreen,
+    double? width,
+    double? height,
+    BoxFit? fit,
+    Color? fill,
+    Alignment? alignment,
+    double? aspectRatio,
+    FilterQuality? filterQuality,
+    /* VideoControlsBuilder? */ dynamic controls,
+    bool? pauseUponEnteringBackgroundMode,
+    bool? resumeUponEnteringForegroundMode,
+    SubtitleViewConfiguration? subtitleViewConfiguration,
+    Future<void> Function()? onEnterFullscreen,
+    Future<void> Function()? onExitFullscreen,
+    FocusNode? focusNode,
   }) {
     return VideoViewParameters(
-      width: width,
-      height: height,
-      fit: fit,
-      fill: fill,
-      alignment: alignment,
-      aspectRatio: aspectRatio,
-      filterQuality: filterQuality,
-      controls: controls,
-      subtitleViewConfiguration: subtitleViewConfiguration,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      fit: fit ?? this.fit,
+      fill: fill ?? this.fill,
+      alignment: alignment ?? this.alignment,
+      aspectRatio: aspectRatio ?? this.aspectRatio,
+      filterQuality: filterQuality ?? this.filterQuality,
+      controls: controls ?? this.controls,
+      subtitleViewConfiguration:
+          subtitleViewConfiguration ?? this.subtitleViewConfiguration,
+      focusNode: focusNode ?? this.focusNode,
     );
   }
 
@@ -81,7 +86,8 @@ class VideoViewParameters {
           other.aspectRatio == aspectRatio &&
           other.filterQuality == filterQuality &&
           other.controls == controls &&
-          other.subtitleViewConfiguration == subtitleViewConfiguration;
+          other.subtitleViewConfiguration == subtitleViewConfiguration &&
+          other.focusNode == focusNode;
 
   @override
   int get hashCode =>
@@ -93,5 +99,6 @@ class VideoViewParameters {
       aspectRatio.hashCode ^
       filterQuality.hashCode ^
       controls.hashCode ^
-      subtitleViewConfiguration.hashCode;
+      subtitleViewConfiguration.hashCode ^
+      focusNode.hashCode;
 }
