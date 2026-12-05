@@ -38,7 +38,12 @@ class MediaKitVideoPlugin : public flutter::Plugin {
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
   void RunOnMainThread(std::function<void()> task);
-  static LRESULT CALLBACK WindowProcDelegate(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+  static LRESULT CALLBACK WindowProcDelegate(HWND hwnd,
+                                             UINT message,
+                                             WPARAM wParam,
+                                             LPARAM lParam,
+                                             UINT_PTR subclass_id,
+                                             DWORD_PTR data);
   void ProcessMainThreadTasks();
   
   flutter::PluginRegistrarWindows* registrar_ = nullptr;
@@ -46,10 +51,8 @@ class MediaKitVideoPlugin : public flutter::Plugin {
       nullptr;
   std::unique_ptr<VideoOutputManager> video_output_manager_ = nullptr;
   HWND flutter_window_ = nullptr;
-  WNDPROC original_window_proc_ = nullptr;
   std::queue<std::function<void()>> main_thread_tasks_;
   std::mutex main_thread_tasks_mutex_;
-  static MediaKitVideoPlugin* instance_;
 };
 
 }  // namespace media_kit_video

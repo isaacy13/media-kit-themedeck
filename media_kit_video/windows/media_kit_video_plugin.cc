@@ -9,10 +9,9 @@
 #include "utils.h"
 
 #include <Windows.h>
+#include <commctrl.h>
 
 namespace media_kit_video {
-
-MediaKitVideoPlugin* MediaKitVideoPlugin::instance_ = nullptr;
 
 void MediaKitVideoPlugin::RegisterWithRegistrar(
     flutter::PluginRegistrarWindows* registrar) {
@@ -24,12 +23,13 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
     flutter::PluginRegistrarWindows* registrar)
     : registrar_(registrar),
       video_output_manager_(std::make_unique<VideoOutputManager>(registrar)) {
-  instance_ = this;
   flutter_window_ =
       ::GetAncestor(registrar->GetView()->GetNativeWindow(), GA_ROOT);
-  original_window_proc_ = reinterpret_cast<WNDPROC>(
-      ::SetWindowLongPtr(flutter_window_, GWLP_WNDPROC,
-                         reinterpret_cast<LONG_PTR>(WindowProcDelegate)));
+  // Every engine has its own plugin (e.g. one per window of an app with
+  // several), so each subclasses its window on its own, keyed by itself.
+  ::SetWindowSubclass(flutter_window_, WindowProcDelegate,
+                      reinterpret_cast<UINT_PTR>(this),
+                      reinterpret_cast<DWORD_PTR>(this));
 
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       registrar->messenger(), "com.alexmercerind/media_kit_video",
@@ -40,12 +40,9 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
 }
 
 MediaKitVideoPlugin::~MediaKitVideoPlugin() {
-  if (flutter_window_ && original_window_proc_) {
-    ::SetWindowLongPtr(flutter_window_, GWLP_WNDPROC,
-                       reinterpret_cast<LONG_PTR>(original_window_proc_));
-  }
-  if (instance_ == this) {
-    instance_ = nullptr;
+  if (flutter_window_) {
+    ::RemoveWindowSubclass(flutter_window_, WindowProcDelegate,
+                           reinterpret_cast<UINT_PTR>(this));
   }
 }
 
@@ -59,24 +56,23 @@ void MediaKitVideoPlugin::RunOnMainThread(std::function<void()> task) {
     main_thread_tasks_.push(std::move(task));
   }
 
-  ::PostMessage(flutter_window_, kMainThreadTaskMessage, 0, 0);
+  ::PostMessage(flutter_window_, kMainThreadTaskMessage,
+                reinterpret_cast<WPARAM>(this), 0);
 }
 
 LRESULT CALLBACK MediaKitVideoPlugin::WindowProcDelegate(HWND hwnd,
                                                          UINT message,
                                                          WPARAM wParam,
-                                                         LPARAM lParam) {
-  if (message == kMainThreadTaskMessage && instance_) {
-    instance_->ProcessMainThreadTasks();
+                                                         LPARAM lParam,
+                                                         UINT_PTR,
+                                                         DWORD_PTR data) {
+  // only the tasks this plugin posted: another plugin's are for its subclass
+  if (message == kMainThreadTaskMessage &&
+      wParam == static_cast<WPARAM>(data)) {
+    reinterpret_cast<MediaKitVideoPlugin*>(data)->ProcessMainThreadTasks();
     return 0;
   }
-
-  if (instance_ && instance_->original_window_proc_) {
-    return ::CallWindowProc(instance_->original_window_proc_, hwnd, message,
-                            wParam, lParam);
-  }
-
-  return ::DefWindowProc(hwnd, message, wParam, lParam);
+  return ::DefSubclassProc(hwnd, message, wParam, lParam);
 }
 
 void MediaKitVideoPlugin::ProcessMainThreadTasks() {
