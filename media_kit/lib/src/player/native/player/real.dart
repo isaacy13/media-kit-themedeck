@@ -2525,6 +2525,10 @@ class NativePlayer extends PlatformPlayer {
       }
 
       // Observe the properties to update the state & feed event stream.
+      // Not audio-device-list: libmpv asks the system's sound service for it while
+      // holding its core, and every call here waits for that. When the service is
+      // stuck (macOS's coreaudiod), so was the UI. [PlayerState.audioDevices] keeps
+      // its default.
       <String, int>{
         'pause': generated.mpv_format.MPV_FORMAT_FLAG,
         'time-pos': generated.mpv_format.MPV_FORMAT_DOUBLE,
@@ -2539,7 +2543,6 @@ class NativePlayer extends PlatformPlayer {
         'audio-params': generated.mpv_format.MPV_FORMAT_NODE,
         'audio-bitrate': generated.mpv_format.MPV_FORMAT_DOUBLE,
         'audio-device': generated.mpv_format.MPV_FORMAT_NODE,
-        'audio-device-list': generated.mpv_format.MPV_FORMAT_NODE,
         'video-params': generated.mpv_format.MPV_FORMAT_NODE,
         'track-list': generated.mpv_format.MPV_FORMAT_NODE,
         'eof-reached': generated.mpv_format.MPV_FORMAT_FLAG,
