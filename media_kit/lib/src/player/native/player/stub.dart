@@ -9,6 +9,8 @@ import 'package:media_kit/src/player/platform_player.dart';
 
 void nativeEnsureInitialized({String? libmpv}) {}
 
+void nativeDetach() {}
+
 class NativePlayer extends PlatformPlayer {
   NativePlayer({required super.configuration});
 

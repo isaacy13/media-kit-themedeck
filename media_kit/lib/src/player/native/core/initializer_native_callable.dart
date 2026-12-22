@@ -52,8 +52,23 @@ class InitializerNativeCallable {
     _locks[ctx.address] = Lock();
     _eventCallbacks[ctx.address] = callback;
     _wakeUpNativeCallables[ctx.address] = nativeCallable;
-    mpv.mpv_set_wakeup_callback(ctx, nativeFunction.cast(), ctx.cast());
+    if (!_detached) {
+      mpv.mpv_set_wakeup_callback(ctx, nativeFunction.cast(), ctx.cast());
+    }
     return ctx;
+  }
+
+  /// Stops libmpv calling into Dart, for good: what has been created & what
+  /// still will be. Doesn't wait for libmpv's core.
+  void detach() {
+    _detached = true;
+    for (final address in _wakeUpNativeCallables.keys) {
+      mpv.mpv_set_wakeup_callback(
+        Pointer.fromAddress(address),
+        nullptr,
+        nullptr,
+      );
+    }
   }
 
   /// Disposes [Pointer<mpv_handle>].
@@ -79,6 +94,7 @@ class InitializerNativeCallable {
     });
   }
 
+  bool _detached = false;
   final _locks = HashMap<int, Lock>();
   final _eventCallbacks = EventCallbackMap();
   final _wakeUpNativeCallables = WakeUpNativeCallableMap();

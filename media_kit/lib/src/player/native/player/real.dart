@@ -29,6 +29,7 @@ import 'package:media_kit/src/models/track.dart';
 import 'package:media_kit/src/models/video_params.dart';
 import 'package:media_kit/src/player/native/core/fallback_bitrate_handler.dart';
 import 'package:media_kit/src/player/native/core/initializer.dart';
+import 'package:media_kit/src/player/native/core/initializer_native_callable.dart';
 import 'package:media_kit/src/player/native/core/native_library.dart';
 import 'package:media_kit/src/player/native/utils/android_asset_loader.dart';
 import 'package:media_kit/src/player/native/utils/android_helper.dart';
@@ -71,6 +72,13 @@ void nativeEnsureInitialized({String? libmpv}) {
       calloc.free(cmd);
     }
   });
+}
+
+/// Stops every [NativePlayer] calling into Dart.
+void nativeDetach() {
+  InitializerNativeCallable(
+    generated.MPV(DynamicLibrary.open(NativeLibrary.path)),
+  ).detach();
 }
 
 /// {@template native_player}

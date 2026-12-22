@@ -57,4 +57,11 @@ abstract class MediaKit {
       rethrow;
     }
   }
+
+  /// Stops every player calling into Dart, for good. Call it last as the app
+  /// exits: libmpv runs on its own threads, and a call that lands after Dart
+  /// has shut down crashes the app. Players needn't be disposed first.
+  static void detach() {
+    if (_initialized) nativeDetach();
+  }
 }
